@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pexeso</title>
+<style>
+  /* Значения меняются под brand/brandbook.md */
+  :root {
+    --primary: #2E7D6B;
+    --accent: #F2A541;
+    --bg: #FAF7F2;
+    --card: #FFFFFF;
+    --text: #1F2933;
+    --good: #2DC75C;
+    --font: "Noto Sans", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
+  header { padding: 16px 20px 8px; }
+  h1 { margin: 0; font-size: 22px; color: var(--primary); }
+  p.instr { margin: 4px 0 0; font-size: 15px; }
+  .bar { display: flex; gap: 12px; align-items: center; padding: 8px 20px; font-size: 14px; }
+  .bar button { font: inherit; padding: 8px 14px; border-radius: 10px; border: 2px solid var(--primary); background: var(--card); color: var(--primary); cursor: pointer; }
+  .grid { display: grid; gap: 10px; padding: 12px 20px 24px; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  .card { aspect-ratio: 4 / 3; border-radius: 14px; border: 2px solid var(--primary); background: var(--primary); color: var(--card);
+          display: flex; align-items: center; justify-content: center; text-align: center; padding: 8px; font-size: 18px; font-weight: 600;
+          cursor: pointer; user-select: none; transition: transform .15s; }
+  .card:active { transform: scale(.97); }
+  .card.open { background: var(--card); color: var(--text); }
+  .card.done { background: var(--card); color: var(--text); border-color: var(--good); opacity: .65; cursor: default; }
+  .win { display: none; margin: 0 20px 24px; padding: 16px; border-radius: 14px; background: var(--accent); font-size: 20px; font-weight: 700; text-align: center; }
+  .err { margin: 20px; color: #bd0a0a; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Pexeso</h1>
+  <p class="instr" id="instr">Nájdi páry.</p>
+</header>
+<div class="bar">
+  <span>Ťahy: <b id="moves">0</b></span>
+  <span>Páry: <b id="found">0</b>/<b id="total">0</b></span>
+  <button id="restart" type="button">Znova</button>
+</div>
+<div class="grid" id="grid"></div>
+<div class="win" id="win">Výborne! 🎉</div>
+
+<script>
+// Формат данных: widgets/data/<set>.json
+// { "title": "...", "instruction": "...", "speak": true, "pairs": [ { "a": "káva", "b": "кава" } ] }
+const DEMO = {
+  title: "Pexeso · demo",
+  instruction: "Nájdi slovenské slovo a jeho preklad.",
+  speak: true,
+  pairs: [
+    { a: "káva", b: "кава" }, { a: "čaj", b: "чай" }, { a: "voda", b: "вода" },
+    { a: "mlieko", b: "молоко" }, { a: "chlieb", b: "хліб" }, { a: "jablko", b: "яблуко" }
+  ]
+};
+
+const $ = id => document.getElementById(id);
+let data, cards, first, lock, moves, found;
+
+function speak(text) {
+  if (!data.speak || !("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "sk-SK";
+  u.rate = 0.85;
+  speechSynthesis.cancel();
+  speechSynthesis.speak(u);
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function start() {
+  first = null; lock = false; moves = 0; found = 0;
+  $("moves").textContent = 0; $("found").textContent = 0;
+  $("total").textContent = data.pairs.length;
+  $("win").style.display = "none";
+  cards = shuffle(data.pairs.flatMap((p, i) => [
+    { pair: i, text: p.a, sk: true },
+    { pair: i, text: p.b, sk: false }
+  ]));
+  const grid = $("grid");
+  grid.innerHTML = "";
+  cards.forEach(c => {
+    const el = document.createElement("div");
+    el.className = "card";
+    el.textContent = "?";
+    el.addEventListener("click", () => flip(c, el));
+    c.el = el;
+    grid.appendChild(el);
+  });
+}
+
+function flip(c, el) {
+  if (lock || c.done || c === first) return;
+  el.classList.add("open");
+  el.textContent = c.text;
+  if (c.sk) speak(c.text);
+  if (!first) { first = c; return; }
+  moves++; $("moves").textContent = moves;
+  if (first.pair === c.pair) {
+    first.done = c.done = true;
+    first.el.classList.add("done"); el.classList.add("done");
+    first = null;
+    found++; $("found").textContent = found;
+    if (found === data.pairs.length) $("win").style.display = "block";
+  } else {
+    lock = true;
+    const prev = first;
+    setTimeout(() => {
+      [prev, c].forEach(x => { x.el.classList.remove("open"); x.el.textContent = "?"; });
+      first = null; lock = false;
+    }, 900);
+  }
+}
+
+async function load() {
+  const set = new URLSearchParams(location.search).get("set");
+  if (!set) { data = DEMO; }
+  else {
+    try {
+      const safe = set.replace(/[^a-z0-9_-]/gi, "");
+      const res = await fetch(`../data/${safe}.json`, { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status);
+      data = await res.json();
+    } catch (e) {
+      document.body.insertAdjacentHTML("beforeend", `<p class="err">Nepodarilo sa načítať sadu „${set}“.</p>`);
+      return;
+    }
+  }
+  $("title").textContent = data.title || "Pexeso";
+  $("instr").textContent = data.instruction || "Nájdi páry.";
+  document.title = data.title || "Pexeso";
+  start();
+}
+
+$("restart").addEventListener("click", start);
+load();
+</script>
+</body>
+</html>

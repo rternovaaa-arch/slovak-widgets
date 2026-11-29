@@ -1,0 +1,13 @@
+{
+  "title": "V kaviarni",
+  "instruction": "Nájdi slovenské slovo a jeho preklad.",
+  "speak": true,
+  "pairs": [
+    { "a": "prosím si", "b": "мені, будь ласка" },
+    { "a": "malé", "b": "маленьке" },
+    { "a": "veľké", "b": "велике" },
+    { "a": "so sebou", "b": "з собою" },
+    { "a": "tu", "b": "тут" },
+    { "a": "účet", "b": "рахунок" }
+  ]
+}

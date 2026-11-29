@@ -1,0 +1,15 @@
+{
+  "title": "Slovesá I – IV",
+  "instruction": "Nájdi páry: slovenský tvar a preklad.",
+  "speak": true,
+  "pairs": [
+    { "a": "mám", "b": "я маю" },
+    { "a": "hľadám", "b": "я шукаю" },
+    { "a": "čítam", "b": "я читаю" },
+    { "a": "nerobím", "b": "я не роблю" },
+    { "a": "učím sa", "b": "я вчуся" },
+    { "a": "pracujem", "b": "я працюю" },
+    { "a": "bývam", "b": "я живу" },
+    { "a": "nerozumiem", "b": "я не розумію" }
+  ]
+}
